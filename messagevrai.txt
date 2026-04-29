@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Route Timer</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;background:#0c0c0f;color:#fff}
+#app{display:flex;flex-direction:column;height:100%}
+#map{flex:1;min-height:0}
+#panel{flex-shrink:0;background:#0c0c0f}
+.tabs{display:flex;background:#0a0a0d;border-bottom:1px solid #161616;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:1;min-width:70px;padding:10px 2px;font-size:10px;font-weight:700;text-align:center;color:#444;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;letter-spacing:.3px;text-transform:uppercase;transition:color .2s,border-color .2s}
+.tab.active{color:#4ade80;border-bottom-color:#4ade80}
+.tab.race-tab.active{color:#f59e0b;border-bottom-color:#f59e0b}
+.tab.seg-tab.active{color:#a78bfa;border-bottom-color:#a78bfa}
+#view-tracker,#view-race,#view-segments{display:flex;flex-direction:column}
+#view-history{display:none;flex-direction:column;max-height:60vh;overflow-y:auto}
+#view-segments{display:none;max-height:60vh;overflow-y:auto}
+.speed-hero{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 8px;background:linear-gradient(160deg,#0f1a12,#0c0c0f);border-top:1px solid #1c2e1f}
+.speed-main{display:flex;align-items:baseline;gap:6px}
+#spd{font-size:68px;font-weight:700;line-height:1;color:#4ade80;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.speed-unit{font-size:13px;color:#3a5e42;font-weight:500;margin-bottom:3px}
+.max-badge{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;padding:6px 12px;text-align:center;min-width:70px}
+.max-badge .val{font-size:19px;font-weight:600;color:#fb923c;font-variant-numeric:tabular-nums}
+.max-badge .lbl{font-size:9px;color:#555;text-transform:uppercase;letter-spacing:.6px;margin-top:1px}
+.mini-stats{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #161616}
+.mstat{padding:9px 12px;display:flex;align-items:center;gap:8px;border-right:1px solid #161616}
+.mstat:last-child{border-right:none}
+.mstat-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.mstat-icon.time-i{background:rgba(96,165,250,.12)}
+.mstat-icon.dist-i{background:rgba(74,222,128,.12)}
+.mstat-v{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.1}
+.mstat-l{font-size:9px;color:#555;text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+.ctrl{padding:8px 12px 12px;display:flex;flex-direction:column;gap:8px}
+#status{font-size:11px;color:#444;text-align:center;display:flex;align-items:center;justify-content:center;gap:6px}
+.pulse-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;display:none;animation:pulse 1.4s ease infinite}
+.pulse-dot.vis{display:block}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+.btn-row{display:flex;gap:8px}
+#btn{flex:1;padding:14px;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#4ade80,#22c55e);color:#0d1f13;box-shadow:0 4px 18px rgba(74,222,128,.25)}
+#btn:disabled{background:#1a1a1a;color:#333;cursor:default;box-shadow:none}
+#btn.stop{background:linear-gradient(135deg,#f87171,#ef4444);color:#fff;box-shadow:0 4px 18px rgba(248,113,113,.25)}
+#btn-save{display:none;padding:14px 12px;border:none;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#60a5fa,#3b82f6);color:#fff;white-space:nowrap}
+.recap{display:none;background:#111318;border:1px solid #1e2228;border-radius:12px;padding:12px 14px;gap:10px;flex-direction:column}
+.recap-head{font-size:9px;color:#444;text-transform:uppercase;letter-spacing:1px;text-align:center;display:flex;align-items:center;gap:8px}
+.recap-head::before,.recap-head::after{content:'';flex:1;height:1px;background:#1e2228}
+.rec-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rec-item{background:#0c0c0f;border:1px solid #1a1a1a;border-radius:8px;padding:7px 4px;text-align:center}
+.rec-v{font-size:14px;font-weight:700;color:#4ade80;font-variant-numeric:tabular-nums}
+.rec-l{font-size:8px;color:#444;margin-top:3px;text-transform:uppercase;letter-spacing:.4px}
+.name-row{display:flex;gap:8px}
+.name-input{flex:1;padding:10px 12px;border:1.5px solid #2a2a2a;border-radius:10px;background:#0c0c0f;color:#fff;font-size:13px;outline:none;transition:border-color .2s}
+.name-input::placeholder{color:#333}
+.name-input:focus{border-color:#4ade80}
+.race-panel{padding:10px;display:flex;flex-direction:column;gap:8px}
+.race-hero{background:linear-gradient(160deg,#1a1408,#0c0c0f);border:1px solid #2a2010;border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:space-between}
+.race-timer{font-size:52px;font-weight:700;font-variant-numeric:tabular-nums;color:#f59e0b;letter-spacing:-1px;line-height:1}
+.race-timer.idle{color:#2a2010}
+.race-right{display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.race-stat{background:#111;border:1px solid #222;border-radius:8px;padding:5px 10px;text-align:right}
+.race-stat .v{font-size:15px;font-weight:700;color:#f59e0b;font-variant-numeric:tabular-nums}
+.race-stat .l{font-size:9px;color:#555;text-transform:uppercase;letter-spacing:.5px}
+.ab-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ab-btn{padding:11px 8px;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .2s}
+.ab-btn.a-btn{background:rgba(74,222,128,.12);border:1.5px solid rgba(74,222,128,.3);color:#4ade80}
+.ab-btn.b-btn{background:rgba(248,113,113,.12);border:1.5px solid rgba(248,113,113,.3);color:#f87171}
+.ab-btn.placing{animation:abpulse .8s ease infinite alternate}
+.ab-btn.placed{opacity:.6}
+@keyframes abpulse{from{box-shadow:0 0 0 0 rgba(245,158,11,.3)}to{box-shadow:0 0 0 8px rgba(245,158,11,0)}}
+.ab-status{font-size:11px;color:#555;text-align:center;padding:2px 0}
+.splits-box{display:none;background:#111318;border:1px solid #1e2228;border-radius:12px;overflow:hidden;max-height:140px;overflow-y:auto}
+.splits-head{padding:7px 12px;font-size:9px;color:#444;text-transform:uppercase;letter-spacing:.8px;border-bottom:1px solid #1e2228;display:grid;grid-template-columns:36px 1fr 1fr 1fr;gap:4px;position:sticky;top:0;background:#111318}
+.split-row{padding:6px 12px;display:grid;grid-template-columns:36px 1fr 1fr 1fr;gap:4px;border-bottom:1px solid #161616;font-size:12px;align-items:center}
+.split-row:last-child{border-bottom:none}
+.split-row .sn{color:#555;font-size:10px}.split-row .st{color:#f59e0b;font-weight:600;font-variant-numeric:tabular-nums}
+.split-row .sd{color:#888;font-variant-numeric:tabular-nums}.split-row .sv{color:#4ade80;font-weight:600}
+.split-row.best{background:rgba(245,158,11,.05)}
+.race-ready-btn{padding:14px;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#f59e0b,#d97706);color:#1a0f00;box-shadow:0 4px 18px rgba(245,158,11,.3)}
+.race-ready-btn:disabled{background:#1a1a1a;color:#333;cursor:default;box-shadow:none}
+.race-cancel-btn{padding:11px;border:1.5px solid #333;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;background:transparent;color:#666}
+.seg-header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #161616;flex-shrink:0;position:sticky;top:0;background:#0c0c0f;z-index:10}
+.seg-title{font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.6px}
+.seg-new-btn{padding:7px 14px;background:linear-gradient(135deg,#a78bfa,#7c3aed);border:none;border-radius:8px;color:#fff;font-size:12px;font-weight:700;cursor:pointer}
+.seg-create-box{background:#0e0e16;border-bottom:1px solid #1e1e2e;padding:12px 14px;display:none;flex-direction:column;gap:10px}
+.seg-create-box.open{display:flex}
+.seg-create-title{font-size:11px;color:#a78bfa;text-transform:uppercase;letter-spacing:.8px;font-weight:700}
+.seg-place-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg-place-btn{padding:10px 8px;border:none;border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .2s}
+.seg-place-btn.pa{background:rgba(74,222,128,.12);border:1.5px solid rgba(74,222,128,.3);color:#4ade80}
+.seg-place-btn.pb{background:rgba(248,113,113,.12);border:1.5px solid rgba(248,113,113,.3);color:#f87171}
+.seg-place-btn.placing{animation:abpulse .8s ease infinite alternate}
+.seg-create-actions{display:flex;gap:8px}
+.seg-save-btn{flex:1;padding:12px;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff}
+.seg-save-btn:disabled{background:#1a1a1a;color:#333;cursor:default}
+.seg-cancel-btn{padding:12px 14px;border:1.5px solid #333;border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;background:transparent;color:#666}
+.seg-empty{padding:36px 20px;text-align:center;color:#333;font-size:13px}
+.seg-card{border-bottom:1px solid #161616;background:#0e0e12}
+.seg-card-top{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;user-select:none}
+.seg-color-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.seg-card-info{flex:1;min-width:0}
+.seg-card-name{font-size:13px;font-weight:600;color:#ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg-card-meta{font-size:10px;color:#444;margin-top:2px}
+.seg-card-right{display:flex;align-items:center;gap:10px;flex-shrink:0}
+.toggle{width:38px;height:22px;background:#222;border-radius:11px;position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;border:none;padding:0}
+.toggle::after{content:'';width:16px;height:16px;background:#555;border-radius:50%;position:absolute;top:3px;left:3px;transition:transform .2s,background .2s}
+.toggle.on{background:rgba(167,139,250,.3)}
+.toggle.on::after{transform:translateX(16px);background:#a78bfa}
+.seg-del-btn{padding:8px;background:transparent;border:none;cursor:pointer;color:#2a2a2a;transition:color .2s;-webkit-tap-highlight-color:rgba(248,113,113,.2);touch-action:manipulation}
+.seg-del-btn:hover,.seg-del-btn:active{color:#f87171}
+.seg-live{display:none;align-items:center;gap:10px;padding:8px 14px 10px;background:rgba(167,139,250,.05);border-top:1px solid rgba(167,139,250,.1)}
+.seg-live.vis{display:flex}
+.seg-live-dot{width:8px;height:8px;border-radius:50%;background:#a78bfa;animation:pulse 1s ease infinite}
+.seg-live-tmr{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;color:#a78bfa;letter-spacing:-0.5px}
+.seg-runs{display:none;background:#0a0a0d;border-top:1px solid #161616}
+.seg-runs.open{display:block}
+.seg-runs-head{padding:7px 14px;font-size:9px;color:#444;text-transform:uppercase;letter-spacing:.8px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;border-bottom:1px solid #161616}
+.seg-run-row{padding:8px 14px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px;border-bottom:1px solid #0e0e12;font-size:12px;align-items:center}
+.seg-run-row:last-child{border-bottom:none}
+.seg-run-row .rdate{font-size:10px;color:#555;grid-column:1/-1;margin-bottom:2px}
+.seg-run-t{color:#a78bfa;font-weight:600;font-variant-numeric:tabular-nums}
+.seg-run-d{color:#888;font-variant-numeric:tabular-nums}
+.seg-run-a{color:#4ade80;font-weight:600}
+.seg-run-m{color:#fb923c;font-weight:600}
+.seg-no-runs{padding:12px 14px;font-size:11px;color:#333;text-align:center}
+.seg-chart-btn{display:flex;align-items:center;gap:4px;padding:5px 8px;background:rgba(167,139,250,.1);border:1px solid rgba(167,139,250,.2);border-radius:6px;color:#a78bfa;font-size:10px;font-weight:600;cursor:pointer;width:fit-content;margin:8px 14px}
+.hist-header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #161616;flex-shrink:0}
+.hist-title{font-size:12px;font-weight:700;color:#888;text-transform:uppercase;letter-spacing:.6px}
+#btn-reset-all{padding:6px 12px;border:1.5px solid #f87171;border-radius:8px;background:transparent;color:#f87171;font-size:11px;font-weight:600;cursor:pointer}
+.hist-empty{padding:36px 20px;text-align:center;color:#333;font-size:13px}
+.route-card{background:#111318;border-bottom:1px solid #161616;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.route-num{width:34px;height:34px;border-radius:10px;background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#4ade80;flex-shrink:0}
+.route-num.race{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.2);color:#f59e0b}
+.route-info{flex:1;min-width:0}
+.route-name{font-size:13px;font-weight:600;color:#ddd;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.route-date{font-size:10px;color:#444;margin-bottom:4px}
+.route-stats{display:flex;gap:8px;flex-wrap:wrap}
+.rs{font-size:11px;color:#555}.rs span{color:#999;font-weight:600}
+.card-actions{display:flex;flex-direction:column;gap:5px;flex-shrink:0}
+.btn-chart{padding:5px 9px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.3);border-radius:7px;color:#f59e0b;font-size:10px;font-weight:600;cursor:pointer}
+.route-del{padding:8px;background:transparent;border:none;cursor:pointer;touch-action:manipulation}
+#chart-modal{display:none;position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.85);backdrop-filter:blur(4px);flex-direction:column;align-items:stretch;justify-content:flex-end}
+#chart-modal.show{display:flex}
+.chart-sheet{background:#0e0e12;border-top:1px solid #222;border-radius:16px 16px 0 0;padding:16px;display:flex;flex-direction:column;gap:12px;max-height:80vh}
+.chart-topbar{display:flex;align-items:center;justify-content:space-between}
+.chart-title{font-size:13px;font-weight:700;color:#ddd}
+.chart-close{padding:6px 12px;background:#1a1a1a;border:1px solid #2a2a2a;border-radius:8px;color:#888;font-size:12px;cursor:pointer}
+.chart-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cs-item{background:#111318;border:1px solid #1e2228;border-radius:8px;padding:8px;text-align:center}
+.cs-v{font-size:15px;font-weight:700;color:#f59e0b;font-variant-numeric:tabular-nums}
+.cs-l{font-size:9px;color:#555;text-transform:uppercase;letter-spacing:.5px;margin-top:2px}
+#chart-svg-wrap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.live-dot{position:relative;width:18px;height:18px}
+.live-dot-inner{width:14px;height:14px;background:#4ade80;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 8px rgba(74,222,128,.9);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2}
+.live-dot-ring,.live-dot-ring2{width:36px;height:36px;border-radius:50%;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+.live-dot-ring{border:2px solid rgba(74,222,128,.5);animation:ripple 1.8s ease-out infinite}
+.live-dot-ring2{border:2px solid rgba(74,222,128,.3);animation:ripple 1.8s ease-out infinite .7s}
+@keyframes ripple{0%{width:14px;height:14px;opacity:1}100%{width:52px;height:52px;opacity:0}}
+.dot-start-sm{width:11px;height:11px;background:#60a5fa;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 6px rgba(96,165,250,.8)}
+.dot-end-sm{width:11px;height:11px;background:#f87171;border:2.5px solid #fff;border-radius:50%;box-shadow:0 0 6px rgba(248,113,113,.8)}
+.dot-A{width:28px;height:28px;background:#4ade80;border:3px solid #fff;border-radius:50%;box-shadow:0 0 12px rgba(74,222,128,.8);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#0d1f13}
+.dot-B{width:28px;height:28px;background:#f87171;border:3px solid #fff;border-radius:50%;box-shadow:0 0 12px rgba(248,113,113,.8);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;color:#fff}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:#1e2228;border:1px solid #2a3040;color:#ccc;padding:10px 18px;border-radius:10px;font-size:12px;opacity:0;transition:all .3s;pointer-events:none;z-index:9999;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+/* Confirmation overlay */
+#confirm-overlay{display:none;position:fixed;inset:0;z-index:3000;background:rgba(0,0,0,.7);align-items:flex-end;justify-content:center}
+#confirm-overlay.show{display:flex}
+.confirm-sheet{background:#161820;border:1px solid #2a2a3a;border-radius:16px 16px 0 0;padding:20px 16px 28px;width:100%;max-width:480px;display:flex;flex-direction:column;gap:12px}
+.confirm-msg{font-size:14px;color:#ccc;text-align:center;line-height:1.5}
+.confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.confirm-cancel{padding:13px;border:1.5px solid #333;border-radius:10px;background:transparent;color:#666;font-size:14px;font-weight:600;cursor:pointer}
+.confirm-ok{padding:13px;border:none;border-radius:10px;background:linear-gradient(135deg,#f87171,#ef4444);color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="map"></div>
+  <div id="panel">
+    <div class="tabs">
+      <div class="tab active" id="tab-tracker" onclick="switchTab('tracker')">🗺 Trajet</div>
+      <div class="tab race-tab" id="tab-race" onclick="switchTab('race')">🏁 Course</div>
+      <div class="tab seg-tab" id="tab-segments" onclick="switchTab('segments')">📐 Tronçons</div>
+      <div class="tab" id="tab-history" onclick="switchTab('history')">📋 Parcours</div>
+    </div>
+
+    <!-- TRACKER -->
+    <div id="view-tracker">
+      <div class="speed-hero">
+        <div class="speed-main"><div id="spd">0</div><div class="speed-unit">km/h</div></div>
+        <div class="max-badge"><div class="val" id="mxs">0</div><div class="lbl">Max km/h</div></div>
+      </div>
+      <div class="mini-stats">
+        <div class="mstat">
+          <div class="mstat-icon time-i"><svg width="16" height="16" fill="none" stroke="#60a5fa" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 2"/></svg></div>
+          <div><div class="mstat-v" id="tmr">00:00</div><div class="mstat-l">Temps</div></div>
+        </div>
+        <div class="mstat">
+          <div class="mstat-icon dist-i"><svg width="16" height="16" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round"><path d="M3 13L13 3M9 3h4v4"/></svg></div>
+          <div><div class="mstat-v" id="dst">0 m</div><div class="mstat-l">Distance</div></div>
+        </div>
+      </div>
+      <div class="ctrl">
+        <div class="recap" id="recap">
+          <div class="recap-head">Récapitulatif</div>
+          <div class="rec-grid">
+            <div class="rec-item"><div class="rec-v" id="r-t">-</div><div class="rec-l">Durée</div></div>
+            <div class="rec-item"><div class="rec-v" id="r-d">-</div><div class="rec-l">Distance</div></div>
+            <div class="rec-item"><div class="rec-v" id="r-a">-</div><div class="rec-l">Moy.</div></div>
+            <div class="rec-item"><div class="rec-v" id="r-m">-</div><div class="rec-l">Max</div></div>
+          </div>
+          <div class="name-row"><input class="name-input" id="route-name-input" type="text" maxlength="40" placeholder="Nom du parcours (facultatif)"></div>
+        </div>
+        <div id="status"><span class="pulse-dot" id="pdot"></span><span id="status-txt">Initialisation GPS...</span></div>
+        <div class="btn-row">
+          <button id="btn" disabled onclick="toggle()">Démarrer le tronçon</button>
+          <button id="btn-save" onclick="saveRoute()">💾 Sauvegarder</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RACE -->
+    <div id="view-race" style="display:none">
+      <div class="race-panel">
+        <div class="race-hero">
+          <div><div style="font-size:9px;color:#555;text-transform:uppercase;letter-spacing:.8px;margin-bottom:4px">Chrono</div>
+          <div class="race-timer idle" id="race-tmr">00:00.0</div></div>
+          <div class="race-right">
+            <div class="race-stat"><div class="v" id="race-spd">0</div><div class="l">km/h</div></div>
+            <div class="race-stat"><div class="v" id="race-dst">0 m</div><div class="l">Distance</div></div>
+          </div>
+        </div>
+        <div class="ab-row">
+          <button class="ab-btn a-btn" id="btn-place-a" onclick="startPlace({ctx:'race',pt:'A'})"><span style="font-size:17px;font-weight:800">A</span> Placer départ</button>
+          <button class="ab-btn b-btn" id="btn-place-b" onclick="startPlace({ctx:'race',pt:'B'})"><span style="font-size:17px;font-weight:800">B</span> Placer arrivée</button>
+        </div>
+        <div class="ab-status" id="ab-status">Placez A et B sur la carte</div>
+        <div class="splits-box" id="splits-box"><div class="splits-head"><div>Seg.</div><div>Temps</div><div>Cumulé</div><div>Moy.</div></div><div id="splits-list"></div></div>
+        <button class="race-ready-btn" id="race-start-btn" disabled onclick="toggleRace()">En attente des points A et B...</button>
+        <button class="race-cancel-btn" id="race-cancel-btn" style="display:none" onclick="cancelRace()">✕ Annuler</button>
+      </div>
+    </div>
+
+    <!-- SEGMENTS -->
+    <div id="view-segments">
+      <div class="seg-header">
+        <div class="seg-title" id="seg-count">Tronçons permanents</div>
+        <button class="seg-new-btn" onclick="openCreate()">＋ Créer</button>
+      </div>
+      <div class="seg-create-box" id="seg-create-box">
+        <div class="seg-create-title">Nouveau tronçon</div>
+        <input class="name-input" id="seg-name-input" type="text" maxlength="40" placeholder="Nom du tronçon" style="border-color:#a78bfa22">
+        <div class="seg-place-row">
+          <button class="seg-place-btn pa" id="seg-btn-a" onclick="startPlace({ctx:'seg',pt:'A'})"><span style="font-size:16px;font-weight:800">A</span> Départ</button>
+          <button class="seg-place-btn pb" id="seg-btn-b" onclick="startPlace({ctx:'seg',pt:'B'})"><span style="font-size:16px;font-weight:800">B</span> Arrivée</button>
+        </div>
+        <div style="font-size:10px;color:#444;text-align:center" id="seg-create-status">Placez A et B sur la carte</div>
+        <div class="seg-create-actions">
+          <button class="seg-save-btn" id="seg-save-btn" disabled onclick="saveNewSeg()">Enregistrer le tronçon</button>
+          <button class="seg-cancel-btn" onclick="closeCreate()">Annuler</button>
+        </div>
+      </div>
+      <div id="seg-list"></div>
+    </div>
+
+    <!-- HISTORY -->
+    <div id="view-history">
+      <div class="hist-header">
+        <div class="hist-title" id="hist-count">Parcours enregistrés</div>
+        <button id="btn-reset-all" onclick="confirmAction('Effacer TOUS les parcours ?',()=>{saveRoutes([]);renderHistory();})">Tout effacer</button>
+      </div>
+      <div id="hist-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- RUN DETAIL MODAL -->
+<div id="run-detail-modal">
+  <div style="flex:1" onclick="closeRunDetail()"></div>
+  <div class="run-detail-sheet">
+    <div class="run-detail-header">
+      <div>
+        <div class="run-detail-title" id="rd-title">Détail du passage</div>
+        <div style="font-size:10px;color:#555;margin-top:2px" id="rd-date"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <div class="run-detail-rank" id="rd-rank"></div>
+        <button class="run-detail-close" onclick="closeRunDetail()">✕</button>
+      </div>
+    </div>
+    <div class="run-detail-body">
+      <div class="run-kpi-grid" id="rd-kpis"></div>
+      <div>
+        <div class="run-section-title">Courbe de vitesse</div>
+        <div class="run-speed-chart" id="rd-chart"></div>
+      </div>
+      <div>
+        <div class="run-section-title">Résumé du passage</div>
+        <div class="run-timeline" id="rd-timeline"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CHART MODAL -->
+<div id="chart-modal">
+  <div style="flex:1" onclick="closeChart()"></div>
+  <div class="chart-sheet">
+    <div class="chart-topbar">
+      <div class="chart-title" id="chart-title">Courbe de vitesse</div>
+      <button class="chart-close" onclick="closeChart()">✕ Fermer</button>
+    </div>
+    <div class="chart-summary" id="chart-summary"></div>
+    <div id="chart-svg-wrap"></div>
+  </div>
+</div>
+
+<!-- CONFIRM OVERLAY (replaces toast confirm — more reliable on mobile) -->
+<div id="confirm-overlay">
+  <div class="confirm-sheet">
+    <div class="confirm-msg" id="confirm-msg"></div>
+    <div class="confirm-actions">
+      <button class="confirm-cancel" onclick="closeConfirm()">Annuler</button>
+      <button class="confirm-ok" id="confirm-ok-btn">Supprimer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+
+// ── Global state ──
+let map,pMark,pLine,sMarkStart,sMarkEnd;
+let tracking=false,ready=false,t0,tInt,dist=0,maxSpd=0,lastP=null,coords=[],lastRecap=null;
+
+// Race state
+let raceMode=false,raceRunning=false,raceT0=null,raceTInt=null;
+let raceDist=0,raceLastP=null,raceCoords=[],splits=[],speedLog=[];
+let segDist=0,segT0=null;
+let rPointA=null,rPointB=null,rMrkA=null,rMrkB=null,rCirA=null,rCirB=null;
+
+// Permanent segments state
+let activeTiming={};
+let segMapMrk={};
+let creating={ptA:null,ptB:null};
+let crtMrk={mA:null,mB:null,cA:null,cB:null};
+let expandedSegs=new Set();
+
+// Unified placing state
+let placing=null;
+
+const TRIGGER_R=30,SEG_LEN=100;
+const SEG_COLORS=['#a78bfa','#4ade80','#60a5fa','#f59e0b','#f87171','#34d399','#fb923c','#e879f9'];
+
+// ── Confirm dialog (replaces unreliable toast-tap confirms) ──
+let _confirmCb=null;
+function confirmAction(msg,cb,okLabel='Supprimer'){
+  $('confirm-msg').textContent=msg;
+  $('confirm-ok-btn').textContent=okLabel;
+  _confirmCb=cb;
+  $('confirm-overlay').classList.add('show');
+}
+function closeConfirm(){$('confirm-overlay').classList.remove('show');_confirmCb=null;}
+$('confirm-ok-btn').addEventListener('click',()=>{
+  const cb=_confirmCb;
+  closeConfirm();
+  if(cb)cb();
+});
+$('confirm-overlay').addEventListener('click',e=>{if(e.target===$('confirm-overlay'))closeConfirm();});
+
+// ── Toast (info only, no confirm) ──
+let toastTimer;
+function toast(msg){
+  const el=$('toast');
+  el.style.pointerEvents='none';
+  el.textContent=msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),3000);
+}
+
+// ── Routes storage ──
+const RKEY='routes-v4';
+function loadRoutes(){try{return JSON.parse(localStorage.getItem(RKEY)||'[]')}catch{return[]}}
+function saveRoutes(a){try{localStorage.setItem(RKEY,JSON.stringify(a));return true}catch{toast('❌ Mémoire pleine');return false}}
+
+// ── Segments storage ──
+const SKEY='perm-segs-v1';
+let _segs=null;
+function getSegs(){return _segs||(_segs=loadSegsRaw())}
+function loadSegsRaw(){try{return JSON.parse(localStorage.getItem(SKEY)||'[]')}catch{return[]}}
+function setSegs(a){_segs=a;try{localStorage.setItem(SKEY,JSON.stringify(a))}catch{toast('❌ Erreur sauvegarde tronçons')}}
+
+// ── Map init ──
+map=L.map('map',{zoomControl:false,attributionControl:false});
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+map.on('click',e=>{
+  if(!placing)return;
+  const{lat,lng}=e.latlng;
+  placing.ctx==='race'?handleRacePlace(placing.pt,lat,lng):handleSegPlace(placing.pt,lat,lng);
+  placing=null;map.getContainer().style.cursor='';
+});
+
+// ── Icon helpers ──
+const mkLiveIcon=()=>L.divIcon({className:'',html:`<div class="live-dot"><div class="live-dot-ring"></div><div class="live-dot-ring2"></div><div class="live-dot-inner"></div></div>`,iconSize:[18,18],iconAnchor:[9,9]});
+const mkDot=cls=>L.divIcon({className:'',html:`<div class="${cls}"></div>`,iconSize:[11,11],iconAnchor:[5,5]});
+const mkAbIcon=l=>L.divIcon({className:'',html:`<div class="dot-${l}">${l}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
+const mkSegIcon=(pt,color)=>L.divIcon({className:'',html:`<div style="width:22px;height:22px;background:${color};border:2.5px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;box-shadow:0 0 8px ${color}99">${pt}</div>`,iconSize:[22,22],iconAnchor:[11,11]});
+
+// ── Helpers ──
+function hav(a,b,c,d){const R=6371000,dl=(c-a)*Math.PI/180,dg=(d-b)*Math.PI/180,x=Math.sin(dl/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dg/2)**2;return R*2*Math.asin(Math.sqrt(x))}
+function fmt(s){return`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`}
+function fmtMs(ms){const s=Math.floor(ms/1000),t=Math.floor((ms%1000)/100);return`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}.${t}`}
+function fmtD(m){return m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m'}
+function fmtDate(ts){const d=new Date(ts);return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}
+function fmtDateShort(ts){const d=new Date(ts);return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'short'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}
+function setStatus(txt,pulse=false){$('status-txt').textContent=txt;$('pdot').classList.toggle('vis',pulse)}
+function segColor(id){const segs=getSegs(),i=segs.findIndex(s=>s.id===id);return SEG_COLORS[(i<0?0:i)%SEG_COLORS.length]}
+
+// ── GPS ──
+navigator.geolocation.watchPosition(pos=>{
+  const{latitude:la,longitude:ln,speed:sp,accuracy:acc}=pos.coords;
+  if(!ready){
+    ready=true;map.setView([la,ln],16);
+    pMark=L.marker([la,ln],{icon:mkLiveIcon(),zIndexOffset:1000}).addTo(map);
+    $('btn').disabled=false;setStatus('GPS prêt — appuyez pour démarrer');
+  } else {
+    pMark.setLatLng([la,ln]);
+    if(tracking||raceRunning)map.panTo([la,ln]);
+  }
+  let v=0;
+  if(sp!=null&&sp>=0)v=Math.round(sp*3.6);
+  else if(lastP){const dt=(pos.timestamp-lastP.t)/1000;if(dt>=0.5)v=Math.round(hav(lastP.la,lastP.ln,la,ln)/dt*3.6);}
+  v=Math.min(v,300);
+
+  if(tracking&&(!acc||acc<=50)){
+    $('spd').textContent=v;
+    if(v>maxSpd){maxSpd=v;$('mxs').textContent=maxSpd;}
+    if(lastP){const d=hav(lastP.la,lastP.ln,la,ln);if(d<500){dist+=d;$('dst').textContent=fmtD(dist);}}
+    coords.push([la,ln]);if(pLine)pLine.setLatLngs(coords);
+    lastP={la,ln,t:pos.timestamp};
+  }
+
+  $('race-spd').textContent=v;
+  if((raceMode||raceRunning)&&(!acc||acc<=60)){
+    if(raceMode&&!raceRunning&&rPointA&&hav(la,ln,rPointA.lat,rPointA.lng)<=TRIGGER_R){
+      startRaceChrono(la,ln,pos.timestamp);
+    } else if(raceRunning){
+      speedLog.push({d:Math.round(raceDist),v});
+      if(raceLastP){const d=hav(raceLastP.la,raceLastP.ln,la,ln);if(d<500){raceDist+=d;segDist+=d;$('race-dst').textContent=fmtD(raceDist);if(segDist>=SEG_LEN)recordSplit(pos.timestamp);}}
+      raceCoords.push([la,ln]);
+      if(rPointB&&hav(la,ln,rPointB.lat,rPointB.lng)<=TRIGGER_R){stopRaceChrono(pos.timestamp);return;}
+      raceLastP={la,ln,t:pos.timestamp};
+    }
+  }
+
+  checkPermSegs(la,ln,v,pos.timestamp,acc);
+},err=>{
+  const m={1:'Accès GPS refusé',2:'Position indisponible',3:'Délai dépassé'};
+  setStatus('⚠️ '+(m[err.code]||err.message));
+},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+
+// ── Permanent segments GPS ──
+function checkPermSegs(la,ln,v,ts,acc){
+  if(acc&&acc>60)return;
+  const segs=getSegs();
+  for(const seg of segs){
+    if(!seg.active||!seg.pointA||!seg.pointB)continue;
+    const tim=activeTiming[seg.id];
+    if(!tim){
+      if(hav(la,ln,seg.pointA.lat,seg.pointA.lng)<=TRIGGER_R){
+        activeTiming[seg.id]={t0:ts,dist:0,lastP:{la,ln,t:ts},speedLog:[{d:0,v}],maxSpd:v};
+        toast(`🚦 "${seg.name}" démarré !`);
+        renderSegsIfVisible();
+      }
+    } else {
+      tim.speedLog.push({d:Math.round(tim.dist),v});
+      if(tim.lastP){const d=hav(tim.lastP.la,tim.lastP.ln,la,ln);if(d<300){tim.dist+=d;if(v>tim.maxSpd)tim.maxSpd=v;}}
+      tim.lastP={la,ln,t:ts};
+      if(hav(la,ln,seg.pointB.lat,seg.pointB.lng)<=TRIGGER_R){
+        finishPermSeg(seg,ts);
+      }
+    }
+  }
+}
+
+function finishPermSeg(seg,ts){
+  const tim=activeTiming[seg.id];if(!tim)return;
+  const durMs=ts-tim.t0,dur=Math.floor(durMs/1000);
+  const avg=durMs>0?Math.round((tim.dist/durMs)*3600000/1000):0;
+  const run={ts:Date.now(),dur,dist:tim.dist,avg,max:tim.maxSpd,speedLog:[...tim.speedLog]};
+  const segs=getSegs();
+  const idx=segs.findIndex(s=>s.id===seg.id);
+  if(idx>=0){if(!segs[idx].runs)segs[idx].runs=[];segs[idx].runs.unshift(run);setSegs(segs);}
+  delete activeTiming[seg.id];
+  toast(`🏁 "${seg.name}" : ${fmt(dur)} — Moy. ${avg} km/h`);
+  renderSegsIfVisible();
+}
+
+// ── Live timer update ──
+setInterval(()=>{
+  const now=Date.now();
+  Object.entries(activeTiming).forEach(([id,t])=>{
+    const el=document.querySelector(`.seg-live-tmr[data-id="${id}"]`);
+    if(el)el.textContent=fmtMs(now-t.t0);
+    const dl=document.querySelector(`.seg-live-dst[data-id="${id}"]`);
+    if(dl)dl.textContent=fmtD(t.dist);
+  });
+},200);
+
+// ── Placing ──
+function startPlace(mode){
+  placing=mode;
+  map.getContainer().style.cursor='crosshair';
+  if(mode.ctx==='race'){
+    $(`btn-place-${mode.pt.toLowerCase()}`).classList.add('placing');
+    toast(`Touchez la carte pour placer le point ${mode.pt}`);
+  } else {
+    $(`seg-btn-${mode.pt.toLowerCase()}`).classList.add('placing');
+    toast(`Touchez la carte pour placer le point ${mode.pt}`);
+  }
+}
+
+// ── Race placement ──
+function handleRacePlace(pt,lat,lng){
+  if(pt==='A'){
+    rPointA={lat,lng};
+    if(rMrkA)map.removeLayer(rMrkA);if(rCirA)map.removeLayer(rCirA);
+    rMrkA=L.marker([lat,lng],{icon:mkAbIcon('A'),zIndexOffset:600,draggable:true}).addTo(map);
+    rCirA=L.circle([lat,lng],{radius:TRIGGER_R,color:'#4ade80',weight:1.5,dashArray:'5,4',fillColor:'#4ade80',fillOpacity:.05}).addTo(map);
+    rMrkA.on('dragend',e=>{const l=e.target.getLatLng();rPointA={lat:l.lat,lng:l.lng};rCirA.setLatLng(l);});
+    $('btn-place-a').textContent='✅ A placé';$('btn-place-a').classList.remove('placing');$('btn-place-a').classList.add('placed');
+  } else {
+    rPointB={lat,lng};
+    if(rMrkB)map.removeLayer(rMrkB);if(rCirB)map.removeLayer(rCirB);
+    rMrkB=L.marker([lat,lng],{icon:mkAbIcon('B'),zIndexOffset:600,draggable:true}).addTo(map);
+    rCirB=L.circle([lat,lng],{radius:TRIGGER_R,color:'#f87171',weight:1.5,dashArray:'5,4',fillColor:'#f87171',fillOpacity:.05}).addTo(map);
+    rMrkB.on('dragend',e=>{const l=e.target.getLatLng();rPointB={lat:l.lat,lng:l.lng};rCirB.setLatLng(l);});
+    $('btn-place-b').textContent='✅ B placé';$('btn-place-b').classList.remove('placing');$('btn-place-b').classList.add('placed');
+  }
+  if(rPointA&&rPointB){$('ab-status').textContent='✅ Prêt — Approchez-vous du point A';$('race-start-btn').disabled=false;$('race-start-btn').textContent='🚦 Activer la détection';}
+}
+
+// ── Segment placement ──
+function handleSegPlace(pt,lat,lng){
+  if(pt==='A'){
+    creating.ptA={lat,lng};
+    if(crtMrk.mA)map.removeLayer(crtMrk.mA);if(crtMrk.cA)map.removeLayer(crtMrk.cA);
+    crtMrk.mA=L.marker([lat,lng],{icon:mkAbIcon('A'),zIndexOffset:600,draggable:true}).addTo(map);
+    crtMrk.cA=L.circle([lat,lng],{radius:TRIGGER_R,color:'#4ade80',weight:1.5,dashArray:'5,4',fillColor:'#4ade80',fillOpacity:.05}).addTo(map);
+    crtMrk.mA.on('dragend',e=>{const l=e.target.getLatLng();creating.ptA={lat:l.lat,lng:l.lng};crtMrk.cA.setLatLng(l);});
+    $('seg-btn-a').textContent='✅ A placé';$('seg-btn-a').classList.remove('placing');$('seg-btn-a').classList.add('placed');
+  } else {
+    creating.ptB={lat,lng};
+    if(crtMrk.mB)map.removeLayer(crtMrk.mB);if(crtMrk.cB)map.removeLayer(crtMrk.cB);
+    crtMrk.mB=L.marker([lat,lng],{icon:mkAbIcon('B'),zIndexOffset:600,draggable:true}).addTo(map);
+    crtMrk.cB=L.circle([lat,lng],{radius:TRIGGER_R,color:'#f87171',weight:1.5,dashArray:'5,4',fillColor:'#f87171',fillOpacity:.05}).addTo(map);
+    crtMrk.mB.on('dragend',e=>{const l=e.target.getLatLng();creating.ptB={lat:l.lat,lng:l.lng};crtMrk.cB.setLatLng(l);});
+    $('seg-btn-b').textContent='✅ B placé';$('seg-btn-b').classList.remove('placing');$('seg-btn-b').classList.add('placed');
+  }
+  $('seg-create-status').textContent=creating.ptA&&creating.ptB?'✅ Prêt à enregistrer':creating.ptA?'Placez maintenant le point B':'Placez maintenant le point A';
+  $('seg-save-btn').disabled=!(creating.ptA&&creating.ptB);
+}
+
+// ── Segment CRUD ──
+function openCreate(){
+  creating={ptA:null,ptB:null};
+  $('seg-create-box').classList.add('open');
+  $('seg-name-input').value='';
+  $('seg-btn-a').textContent='A Départ';$('seg-btn-a').className='seg-place-btn pa';
+  $('seg-btn-b').textContent='B Arrivée';$('seg-btn-b').className='seg-place-btn pb';
+  $('seg-save-btn').disabled=true;$('seg-create-status').textContent='Placez A et B sur la carte';
+}
+function closeCreate(){
+  $('seg-create-box').classList.remove('open');
+  ['mA','mB','cA','cB'].forEach(k=>{if(crtMrk[k]){map.removeLayer(crtMrk[k]);crtMrk[k]=null;}});
+  creating={ptA:null,ptB:null};placing=null;map.getContainer().style.cursor='';
+}
+function saveNewSeg(){
+  if(!creating.ptA||!creating.ptB)return;
+  const name=$('seg-name-input').value.trim()||'Tronçon '+fmtDate(Date.now());
+  const segs=getSegs();
+  const seg={id:Date.now(),name,pointA:creating.ptA,pointB:creating.ptB,active:true,runs:[]};
+  segs.push(seg);setSegs(segs);
+  closeCreate();
+  updateSegMapMarkers();
+  renderSegments();
+  toast('✅ Tronçon "'+name+'" créé !');
+}
+
+// FIX: toggle uses numeric id comparison via ==
+function toggleSeg(id){
+  const segs=getSegs();
+  const idx=segs.findIndex(s=>s.id==id);
+  if(idx<0)return;
+  segs[idx].active=!segs[idx].active;
+  setSegs(segs);
+  if(!segs[idx].active&&activeTiming[id])delete activeTiming[id];
+  updateSegMapMarkers();
+  renderSegments();
+}
+
+// FIX: deleteSeg uses confirmAction overlay (reliable on mobile), numeric ==
+function deleteSeg(id){
+  const segs=getSegs();
+  const seg=segs.find(s=>s.id==id);
+  const nm=seg?`"${seg.name}"`:'ce tronçon';
+  confirmAction(`Supprimer ${nm} et tous ses passages ?`,()=>{
+    const updated=getSegs().filter(s=>s.id!=id);
+    setSegs(updated);
+    if(activeTiming[id])delete activeTiming[id];
+    if(segMapMrk[id]){Object.values(segMapMrk[id]).forEach(m=>{if(m)try{map.removeLayer(m)}catch(e){}});delete segMapMrk[id];}
+    renderSegments();
+    toast('🗑 Tronçon supprimé');
+  });
+}
+
+function toggleExpand(id){
+  expandedSegs.has(id)?expandedSegs.delete(id):expandedSegs.add(id);
+  renderSegments();
+}
+
+// ── Segment map markers ──
+function updateSegMapMarkers(){
+  const segs=getSegs();
+  Object.keys(segMapMrk).forEach(id=>{
+    const seg=segs.find(s=>s.id==id);
+    if(!seg||!seg.active){
+      Object.values(segMapMrk[id]).forEach(m=>{if(m)try{map.removeLayer(m)}catch(e){}});
+      delete segMapMrk[id];
+    }
+  });
+  segs.forEach((seg,i)=>{
+    if(!seg.active||segMapMrk[seg.id])return;
+    const c=SEG_COLORS[i%SEG_COLORS.length];
+    const mA=L.marker([seg.pointA.lat,seg.pointA.lng],{icon:mkSegIcon('A',c),zIndexOffset:300}).addTo(map);
+    const mB=L.marker([seg.pointB.lat,seg.pointB.lng],{icon:mkSegIcon('B',c),zIndexOffset:300}).addTo(map);
+    const cA=L.circle([seg.pointA.lat,seg.pointA.lng],{radius:TRIGGER_R,color:c,weight:1.5,dashArray:'4,4',fillColor:c,fillOpacity:.06}).addTo(map);
+    const cB=L.circle([seg.pointB.lat,seg.pointB.lng],{radius:TRIGGER_R,color:c,weight:1.5,dashArray:'4,4',fillColor:c,fillOpacity:.06}).addTo(map);
+    segMapMrk[seg.id]={mA,mB,cA,cB};
+  });
+}
+
+// ── Render segments ──
+function renderSegsIfVisible(){if($('view-segments').style.display!=='none')renderSegments();}
+
+// FIX: use event delegation on #seg-list instead of inline onclick with IDs
+// to avoid stale closure / ID type mismatch after re-renders
+function renderSegments(){
+  const segs=getSegs();
+  $('seg-count').textContent=`${segs.length} tronçon${segs.length!==1?'s':''} permanent${segs.length!==1?'s':''}`;
+  const list=$('seg-list');
+  if(!segs.length){
+    list.innerHTML=`<div class="seg-empty">Aucun tronçon permanent.<br><span style="font-size:10px;color:#2a2a2a">Créez-en un avec le bouton ＋</span></div>`;
+    return;
+  }
+  list.innerHTML=segs.map((seg,i)=>{
+    const c=SEG_COLORS[i%SEG_COLORS.length];
+    const tim=activeTiming[seg.id];
+    const rawRuns=seg.runs||[];
+    const expanded=expandedSegs.has(seg.id);
+    // Sort best (lowest dur) to worst
+    const runs=[...rawRuns].sort((a,b)=>a.dur-b.dur);
+    const bestRun=runs.length?runs[0]:null;
+
+    let runsHtml='';
+    if(expanded){
+      if(!runs.length){runsHtml=`<div class="seg-no-runs">Aucun passage enregistré</div>`;}
+      else{
+        runsHtml=`<div class="seg-runs-head"><div>#</div><div>Date</div><div>Durée</div><div>Moy.</div><div>Max</div><div></div></div>`+
+          runs.map((r,ri)=>{
+            const medal=ri===0?'🥇':ri===1?'🥈':ri===2?'🥉':ri+1;
+            const rankClass=ri===0?'rank-1':ri===1?'rank-2':ri===2?'rank-3':'';
+            return`<div class="seg-run-row ${rankClass}" data-action="run-detail" data-seg-id="${seg.id}" data-run-idx="${ri}">
+              <div class="rpos">${medal}</div>
+              <div class="rdate">${fmtDateShort(r.ts)}</div>
+              <div class="seg-run-t">⏱ ${fmt(r.dur)}</div>
+              <div class="seg-run-a">${r.avg} km/h</div>
+              <div class="seg-run-m">${r.max} km/h</div>
+              <div><button class="seg-run-detail-btn" data-action="run-detail" data-seg-id="${seg.id}" data-run-idx="${ri}">📋</button></div>
+            </div>`;
+          }).join('');
+      }
+    }
+
+    return`<div class="seg-card" data-seg-id="${seg.id}">
+      <div class="seg-card-top" data-action="expand" data-id="${seg.id}">
+        <div class="seg-color-dot" style="background:${c}"></div>
+        <div class="seg-card-info">
+          <div class="seg-card-name">${seg.name}</div>
+          <div class="seg-card-meta">${runs.length} passage${runs.length!==1?'s':''}${bestRun?' · Meilleur : '+fmt(bestRun.dur):''}</div>
+        </div>
+        <div class="seg-card-right">
+          <button class="toggle${seg.active?' on':''}" data-action="toggle" data-id="${seg.id}"></button>
+          <button class="seg-del-btn" data-action="delete" data-id="${seg.id}">
+            <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round"><path d="M5 7h10M8 7V5h4v2M7 7l.6 8h4.8l.6-8"/></svg>
+          </button>
+        </div>
+      </div>
+      ${tim?`<div class="seg-live vis">
+        <div class="seg-live-dot"></div>
+        <div>
+          <div class="seg-live-tmr" data-id="${seg.id}">${fmtMs(Date.now()-tim.t0)}</div>
+          <div style="font-size:9px;color:#666;text-transform:uppercase;letter-spacing:.5px">En cours</div>
+        </div>
+        <div class="seg-live-dst" data-id="${seg.id}" style="font-size:12px;color:#666;margin-left:auto">${fmtD(tim.dist)}</div>
+      </div>`:''}
+      <div class="seg-runs${expanded?' open':''}">${runsHtml}</div>
+    </div>`;
+  }).join('');
+}
+
+// FIX: single delegated listener on #seg-list — works correctly after every re-render
+$('seg-list').addEventListener('click',e=>{
+  // Walk up to find the element with data-action
+  let el=e.target;
+  while(el&&el!=$('seg-list')){
+    const action=el.dataset.action;
+    const id=el.dataset.id?Number(el.dataset.id):null;
+    if(action&&id!==null){
+      e.stopPropagation();
+      if(action==='delete'){deleteSeg(id);return;}
+      if(action==='toggle'){toggleSeg(id);return;}
+      if(action==='expand'){toggleExpand(id);return;}
+      if(action==='seg-chart'){openSegChart(id);return;}
+    }
+    el=el.parentElement;
+  }
+});
+
+// ── Race functions ──
+function toggleRace(){
+  if(!rPointA||!rPointB)return;
+  raceMode=true;splits=[];speedLog=[];segDist=0;segT0=null;raceDist=0;raceCoords=[];raceLastP=null;
+  $('splits-list').innerHTML='';$('splits-box').style.display='none';
+  $('race-start-btn').textContent='🔴 En attente du point A...';$('race-start-btn').disabled=true;
+  $('race-cancel-btn').style.display='block';
+  $('race-tmr').className='race-timer idle';$('race-tmr').textContent='00:00.0';$('race-dst').textContent='0 m';
+  $('ab-status').textContent='🟡 Approchez le point A...';
+  toast('Approchez-vous du point A (cercle vert)');
+}
+function startRaceChrono(la,ln,ts){
+  raceMode=false;raceRunning=true;raceT0=ts;segT0=ts;raceLastP={la,ln,t:ts};
+  $('race-tmr').className='race-timer';
+  raceTInt=setInterval(()=>$('race-tmr').textContent=fmtMs(Date.now()-raceT0),100);
+  $('ab-status').textContent='🟢 Course en cours → Rejoignez B !';
+  $('race-start-btn').textContent='Course en cours...';$('race-start-btn').disabled=true;
+  toast('🚦 Départ déclenché !');
+}
+function recordSplit(ts){
+  const cumMs=ts-raceT0,segMs=ts-segT0;
+  const avg=segMs>0?Math.round((SEG_LEN/segMs)*3600000/1000):0;
+  splits.push({segMs,cumMs,avg});segDist-=SEG_LEN;segT0=ts;
+  const bi=splits.reduce((b,s,i)=>s.segMs<splits[b].segMs?i:b,0);
+  $('splits-box').style.display='block';
+  $('splits-list').innerHTML=splits.map((s,i)=>`<div class="split-row${i===bi?' best':''}"><div class="sn">${i+1}</div><div class="st">${fmtMs(s.segMs)}</div><div class="sd">${fmtMs(s.cumMs)}</div><div class="sv">${s.avg} km/h</div></div>`).join('');
+  $('splits-box').scrollTop=$('splits-box').scrollHeight;
+}
+function stopRaceChrono(ts){
+  raceRunning=false;clearInterval(raceTInt);
+  const totalMs=ts-raceT0;
+  $('race-tmr').textContent=fmtMs(totalMs);$('race-tmr').className='race-timer';
+  $('ab-status').textContent='🏁 Arrivée !';
+  $('race-cancel-btn').style.display='none';
+  $('race-start-btn').disabled=false;$('race-start-btn').textContent='🔁 Recommencer';
+  const avg=totalMs>0?Math.round((raceDist/totalMs)*3600000/1000):0;
+  const maxSeg=splits.length?Math.max(...splits.map(s=>s.avg)):0;
+  const routes=loadRoutes();
+  routes.unshift({id:Date.now(),ts:Date.now(),name:'🏁 Course '+fmtDate(Date.now()),dur:Math.floor(totalMs/1000),dist:raceDist,avg,max:maxSeg,coords:[...raceCoords],splits:[...splits],speedLog:[...speedLog],type:'race'});
+  saveRoutes(routes);toast('🏁 Course sauvegardée ! '+fmtMs(totalMs));
+}
+function cancelRace(){
+  raceMode=false;raceRunning=false;clearInterval(raceTInt);
+  $('race-tmr').className='race-timer idle';$('race-tmr').textContent='00:00.0';
+  $('race-cancel-btn').style.display='none';$('race-start-btn').disabled=false;
+  $('race-start-btn').textContent='🚦 Activer la détection';
+  $('ab-status').textContent='✅ Prêt — Approchez-vous du point A';
+  $('race-dst').textContent='0 m';splits=[];speedLog=[];
+  $('splits-list').innerHTML='';$('splits-box').style.display='none';
+}
+
+// ── Tracker ──
+function toggle(){
+  if(!ready)return;
+  if(!tracking){
+    tracking=true;dist=0;maxSpd=0;coords=[];lastP=null;lastRecap=null;
+    $('spd').textContent='0';$('mxs').textContent='0';$('dst').textContent='0 m';$('tmr').textContent='00:00';
+    $('recap').style.display='none';$('btn-save').style.display='none';$('route-name-input').value='';
+    if(sMarkStart){map.removeLayer(sMarkStart);sMarkStart=null;}if(sMarkEnd){map.removeLayer(sMarkEnd);sMarkEnd=null;}
+    if(pLine){map.removeLayer(pLine);pLine=null;}
+    pLine=L.polyline([],{color:'#4ade80',weight:5,opacity:.9}).addTo(map);
+    sMarkStart=L.marker(pMark.getLatLng(),{icon:mkDot('dot-start-sm'),zIndexOffset:500}).addTo(map);
+    t0=Date.now();tInt=setInterval(()=>$('tmr').textContent=fmt(Math.floor((Date.now()-t0)/1000)),500);
+    $('btn').textContent='Arrêter le tronçon';$('btn').className='stop';setStatus('Enregistrement en cours...',true);
+  } else {
+    tracking=false;clearInterval(tInt);
+    sMarkEnd=L.marker(pMark.getLatLng(),{icon:mkDot('dot-end-sm'),zIndexOffset:500}).addTo(map);
+    const el=Math.floor((Date.now()-t0)/1000),avg=el>0?Math.round((dist/el)*3.6):0;
+    lastRecap={ts:Date.now(),dur:el,dist,avg,max:maxSpd,coords:[...coords]};
+    $('r-t').textContent=fmt(el);$('r-d').textContent=fmtD(dist);$('r-a').textContent=avg+' km/h';$('r-m').textContent=maxSpd+' km/h';
+    $('recap').style.display='flex';$('spd').textContent='0';
+    $('btn').textContent='Nouveau tronçon';$('btn').className='';$('btn-save').style.display='block';setStatus('Tronçon terminé');
+  }
+}
+function saveRoute(){
+  if(!lastRecap)return;
+  const name=$('route-name-input').value.trim()||fmtDate(lastRecap.ts);
+  const routes=loadRoutes();routes.unshift({id:Date.now(),...lastRecap,name,type:'track'});
+  if(saveRoutes(routes)){lastRecap=null;$('btn-save').style.display='none';toast('✅ "'+name+'" sauvegardé !');renderHistory();}
+}
+
+// ── History ──
+function renderHistory(){
+  const routes=loadRoutes();
+  $('hist-count').textContent=`${routes.length} parcours enregistré${routes.length!==1?'s':''}`;
+  const list=$('hist-list');
+  if(!routes.length){list.innerHTML=`<div class="hist-empty">Aucun parcours enregistré</div>`;return;}
+  list.innerHTML=routes.map((r,i)=>`
+    <div class="route-card" data-route-id="${r.id}">
+      <div class="route-num${r.type==='race'?' race':''}">${r.type==='race'?'🏁':'#'+(routes.length-i)}</div>
+      <div class="route-info">
+        <div class="route-name">${r.name||fmtDate(r.ts)}</div>
+        <div class="route-date">${fmtDate(r.ts)}</div>
+        <div class="route-stats">
+          <div class="rs">⏱ <span>${fmt(r.dur)}</span></div>
+          <div class="rs">📍 <span>${fmtD(r.dist)}</span></div>
+          <div class="rs">⚡ <span>${r.avg} km/h</span></div>
+          <div class="rs">${r.type==='race'?'🔢':'🏎'} <span>${r.type==='race'&&r.splits?r.splits.length+' seg.':r.max+' km/h'}</span></div>
+        </div>
+      </div>
+      <div class="card-actions">
+        ${r.type==='race'&&r.speedLog&&r.speedLog.length>1?`<button class="btn-chart" data-action="hist-chart" data-id="${r.id}">📈</button>`:''}
+        <button class="route-del" data-action="hist-delete" data-id="${r.id}">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round"><path d="M5 7h10M8 7V5h4v2M7 7l.6 8h4.8l.6-8"/></svg>
+        </button>
+      </div>
+    </div>`).join('');
+}
+
+// FIX: event delegation for history delete/chart buttons
+$('hist-list').addEventListener('click',e=>{
+  let el=e.target;
+  while(el&&el!=$('hist-list')){
+    const action=el.dataset.action;
+    const id=el.dataset.id?Number(el.dataset.id):null;
+    if(action&&id!==null){
+      e.stopPropagation();
+      if(action==='hist-delete'){
+        const r=loadRoutes().find(x=>x.id==id);
+        const nm=r?`"${r.name||fmtDate(r.ts)}"`:'ce parcours';
+        confirmAction(`Supprimer ${nm} ?`,()=>{saveRoutes(loadRoutes().filter(x=>x.id!=id));renderHistory();toast('🗑 Parcours supprimé');});
+        return;
+      }
+      if(action==='hist-chart'){openChart(id,null);return;}
+    }
+    el=el.parentElement;
+  }
+});
+
+// ── Run detail modal ──
+function openRunDetail(segId,runIdx){
+  const seg=getSegs().find(s=>s.id==segId);
+  if(!seg)return;
+  const sorted=[...( seg.runs||[])].sort((a,b)=>a.dur-b.dur);
+  const run=sorted[runIdx];
+  if(!run)return;
+  const total=sorted.length;
+  const rankLabel=runIdx===0?'🥇 Meilleur temps':runIdx===1?'🥈 2ᵉ':runIdx===2?'🥉 3ᵉ':`${runIdx+1}ᵉ / ${total}`;
+  const diffBest=runIdx>0?run.dur-sorted[0].dur:0;
+
+  $('rd-title').textContent=seg.name;
+  $('rd-date').textContent=fmtDate(run.ts);
+  $('rd-rank').textContent=rankLabel;
+
+  // KPIs
+  $('rd-kpis').innerHTML=`
+    <div class="run-kpi"><div class="kv" style="color:#a78bfa">${fmt(run.dur)}</div><div class="kl">Durée</div></div>
+    <div class="run-kpi"><div class="kv" style="color:#888">${fmtD(run.dist)}</div><div class="kl">Distance</div></div>
+    <div class="run-kpi"><div class="kv" style="color:#4ade80">${run.avg} km/h</div><div class="kl">Moy.</div></div>
+    <div class="run-kpi"><div class="kv" style="color:#fb923c">${run.max} km/h</div><div class="kl">Max</div></div>
+  `;
+
+  // Speed chart
+  const log=run.speedLog&&run.speedLog.length>1?run.speedLog:null;
+  if(log){
+    const PH=130,PAD={t:14,r:12,b:24,l:32};
+    const maxV=Math.max(...log.map(p=>p.v),1),maxD=Math.max(...log.map(p=>p.d),1);
+    const W=Math.max(300,log.length*4);
+    const cW=W-PAD.l-PAD.r,cH=PH-PAD.t-PAD.b;
+    const xOf=d=>(d/maxD)*cW+PAD.l,yOf=v=>cH-(v/maxV)*cH+PAD.t;
+    const pts=log.map(p=>`${xOf(p.d).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(' ');
+    const areaD=`M${xOf(log[0].d)},${yOf(0)} `+log.map(p=>`L${xOf(p.d).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(' ')+` L${xOf(log[log.length-1].d)},${yOf(0)} Z`;
+    const avgY=yOf(run.avg);
+    // find peak
+    const peakPt=log.reduce((b,p)=>p.v>b.v?p:b,log[0]);
+    const yTicks=[0,Math.round(maxV/2),maxV];
+    const svg=`<div style="overflow-x:auto"><svg width="${W}" height="${PH}" viewBox="0 0 ${W} ${PH}" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="rdg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#a78bfa" stop-opacity=".4"/>
+          <stop offset="100%" stop-color="#a78bfa" stop-opacity=".02"/>
+        </linearGradient>
+      </defs>
+      ${yTicks.map(v=>`<line x1="${PAD.l}" y1="${yOf(v)}" x2="${PAD.l+cW}" y2="${yOf(v)}" stroke="#1e2228" stroke-width="1"/>
+        <text x="${PAD.l-4}" y="${yOf(v)+4}" fill="#444" font-size="8" text-anchor="end">${v}</text>`).join('')}
+      <line x1="${PAD.l}" y1="${avgY}" x2="${PAD.l+cW}" y2="${avgY}" stroke="#4ade80" stroke-width="1" stroke-dasharray="4,3" opacity=".7"/>
+      <text x="${PAD.l+4}" y="${avgY-4}" fill="#4ade80" font-size="8" opacity=".8">moy ${run.avg}</text>
+      <path d="${areaD}" fill="url(#rdg)"/>
+      <polyline points="${pts}" fill="none" stroke="#a78bfa" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="${xOf(peakPt.d)}" cy="${yOf(peakPt.v)}" r="3" fill="#fb923c" stroke="#fff" stroke-width="1.5"/>
+      <text x="${xOf(peakPt.d)+6}" y="${yOf(peakPt.v)+3}" fill="#fb923c" font-size="8">${peakPt.v}</text>
+      <line x1="${PAD.l}" y1="${PAD.t}" x2="${PAD.l}" y2="${PAD.t+cH}" stroke="#2a2a2a" stroke-width="1"/>
+      <line x1="${PAD.l}" y1="${PAD.t+cH}" x2="${PAD.l+cW}" y2="${PAD.t+cH}" stroke="#2a2a2a" stroke-width="1"/>
+      ${[0,.25,.5,.75,1].map(f=>{const d=Math.round(maxD*f);return`<text x="${xOf(d)}" y="${PAD.t+cH+14}" fill="#444" font-size="8" text-anchor="middle">${d}m</text>`}).join('')}
+    </svg></div>`;
+    $('rd-chart').innerHTML=svg;
+    $('rd-chart').style.display='block';
+  } else {
+    $('rd-chart').innerHTML=`<div style="padding:18px;text-align:center;font-size:11px;color:#333">Pas de données de vitesse pour ce passage</div>`;
+  }
+
+  // Timeline
+  const pace=run.dist>0&&run.dur>0?(run.dur/(run.dist/1000)):0; // s/km
+  const paceStr=pace>0?`${fmt(Math.round(pace))}/km`:'—';
+  const efficiency=run.avg>0&&run.max>0?Math.round((run.avg/run.max)*100):0;
+  const diffStr=runIdx===0?'<span style="color:#4ade80">✓ Record personnel</span>':`<span style="color:#f87171">+${fmt(diffBest)} vs meilleur</span>`;
+  $('rd-timeline').innerHTML=`
+    <div class="run-tl-row"><div class="run-tl-icon">🕐</div><div class="run-tl-label">Heure du passage</div><div class="run-tl-value">${new Date(run.ts).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}</div></div>
+    <div class="run-tl-row"><div class="run-tl-icon">🏅</div><div class="run-tl-label">Classement</div><div class="run-tl-value">${diffStr}</div></div>
+    <div class="run-tl-row"><div class="run-tl-icon">⚡</div><div class="run-tl-label">Allure</div><div class="run-tl-value" style="color:#60a5fa">${paceStr}</div></div>
+    <div class="run-tl-row"><div class="run-tl-icon">📊</div><div class="run-tl-label">Régularité (moy/max)</div><div class="run-tl-value" style="color:${efficiency>=80?'#4ade80':efficiency>=60?'#f59e0b':'#f87171'}">${efficiency}%</div></div>
+    <div class="run-tl-row"><div class="run-tl-icon">📍</div><div class="run-tl-label">Distance parcourue</div><div class="run-tl-value">${fmtD(run.dist)}</div></div>
+  `;
+
+  $('run-detail-modal').classList.add('show');
+}
+function closeRunDetail(){$('run-detail-modal').classList.remove('show');}
+
+// ── Chart (race/history) ──
+function openSegChart(segId){
+  const seg=getSegs().find(s=>s.id==segId);
+  if(!seg||!seg.runs||!seg.runs[0]||!seg.runs[0].speedLog)return;
+  const r=seg.runs[0];
+  openChart(null,{name:seg.name+' — dernier passage',speedLog:r.speedLog,dur:r.dur,dist:r.dist,avg:r.avg,max:r.max});
+}
+function openChart(routeId,directData){
+  let data=directData;
+  if(!data){const r=loadRoutes().find(x=>x.id==routeId);if(!r||!r.speedLog||r.speedLog.length<2){toast('Pas assez de données');return;}data={name:r.name,speedLog:r.speedLog,dur:r.dur,dist:r.dist,avg:r.avg,max:r.max};}
+  const log=data.speedLog,avgSpd=data.avg;
+  const maxV=Math.max(...log.map(p=>p.v),1),maxD=Math.max(...log.map(p=>p.d),1);
+  const topSpd=Math.max(...log.map(p=>p.v));
+  const PH=160,PAD={t:16,r:16,b:28,l:36};
+  const W=Math.max(360,log.length*5),cW=W-PAD.l-PAD.r,cH=PH-PAD.t-PAD.b;
+  const xOf=d=>(d/maxD)*cW+PAD.l,yOf=v=>cH-(v/maxV)*cH+PAD.t;
+  const pts=log.map(p=>`${xOf(p.d).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(' ');
+  const areaD=`M${xOf(log[0].d)},${yOf(0)} `+log.map(p=>`L${xOf(p.d).toFixed(1)},${yOf(p.v).toFixed(1)}`).join(' ')+` L${xOf(log[log.length-1].d)},${yOf(0)} Z`;
+  const yTicks=[0,Math.round(maxV/2),maxV].map(v=>({v,y:yOf(v)}));
+  const xTicks=[];for(let d=0;d<=maxD;d+=Math.max(100,Math.round(maxD/5/100)*100))xTicks.push({d,x:xOf(d)});
+  const avgY=yOf(avgSpd);
+  const svg=`<svg width="${W}" height="${PH}" viewBox="0 0 ${W} ${PH}" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f59e0b" stop-opacity=".45"/><stop offset="100%" stop-color="#f59e0b" stop-opacity=".02"/></linearGradient></defs>
+    ${yTicks.map(t=>`<line x1="${PAD.l}" y1="${t.y}" x2="${PAD.l+cW}" y2="${t.y}" stroke="#1e2228" stroke-width="1"/><text x="${PAD.l-4}" y="${t.y+4}" fill="#444" font-size="8" text-anchor="end">${t.v}</text>`).join('')}
+    ${xTicks.map(t=>`<text x="${t.x}" y="${PAD.t+cH+14}" fill="#444" font-size="8" text-anchor="middle">${Math.round(t.d)}m</text>`).join('')}
+    <line x1="${PAD.l}" y1="${avgY}" x2="${PAD.l+cW}" y2="${avgY}" stroke="#60a5fa" stroke-width="1" stroke-dasharray="4,3" opacity=".6"/>
+    <text x="${PAD.l+4}" y="${avgY-4}" fill="#60a5fa" font-size="8" opacity=".8">moy ${avgSpd}</text>
+    <path d="${areaD}" fill="url(#g)"/>
+    <polyline points="${pts}" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    <line x1="${PAD.l}" y1="${PAD.t}" x2="${PAD.l}" y2="${PAD.t+cH}" stroke="#2a2a2a" stroke-width="1"/>
+    <line x1="${PAD.l}" y1="${PAD.t+cH}" x2="${PAD.l+cW}" y2="${PAD.t+cH}" stroke="#2a2a2a" stroke-width="1"/>
+  </svg>`;
+  $('chart-title').textContent=data.name||'Courbe de vitesse';
+  $('chart-summary').innerHTML=`<div class="cs-item"><div class="cs-v">${fmt(data.dur)}</div><div class="cs-l">Durée</div></div><div class="cs-item"><div class="cs-v">${topSpd} km/h</div><div class="cs-l">Max</div></div><div class="cs-item"><div class="cs-v">${avgSpd} km/h</div><div class="cs-l">Moy. (🔵)</div></div>`;
+  $('chart-svg-wrap').innerHTML=svg;
+  $('chart-modal').classList.add('show');
+}
+function closeChart(){$('chart-modal').classList.remove('show');}
+
+// ── Tab switching ──
+function switchTab(tab){
+  ['tracker','race','segments','history'].forEach(t=>{
+    $(`tab-${t}`).classList.toggle('active',t===tab);
+    $(`view-${t}`).style.display=t===tab?'flex':'none';
+  });
+  if(tab==='history')renderHistory();
+  if(tab==='segments'){renderSegments();updateSegMapMarkers();}
+}
+
+// Init
+updateSegMapMarkers();
+switchTab('tracker');
+</script>
+</body>
+</html>
